@@ -1,0 +1,659 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+  :root{
+    --paper:#F6F6F3;
+    --surface:#FFFFFF;
+    --ink:#1B1D22;
+    --muted:#6B6F76;
+    --line:#DEDDD6;
+    --mark:#2D5BFF;
+    --mark-dim:#EAEEFF;
+    --good:#1E7F4C;
+    --good-dim:#E7F3EC;
+    --warn:#B23B1D;
+    --warn-dim:#FBEAE4;
+  }
+
+  *{box-sizing:border-box;}
+  #resume-analyzer-root{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    min-height:100vh;
+    padding:40px 24px 80px;
+  }
+  #resume-analyzer-root *{font-family:inherit;}
+  .mono{font-family:'IBM Plex Mono', ui-monospace, monospace;}
+
+  .ra-shell{max-width:1080px;margin:0 auto;}
+
+  /* ---- masthead ---- */
+  .ra-eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--mark);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .ra-eyebrow::before{
+    content:'';
+    display:inline-block;
+    width:18px;height:1px;
+    background:var(--mark);
+  }
+  .ra-title{
+    font-family:'Fraunces', Georgia, serif;
+    font-weight:600;
+    font-size:clamp(32px,4.6vw,52px);
+    line-height:1.06;
+    letter-spacing:-.01em;
+    max-width:16ch;
+    margin:0 0 14px;
+  }
+  .ra-sub{
+    color:var(--muted);
+    font-size:15.5px;
+    max-width:52ch;
+    line-height:1.55;
+    margin:0 0 40px;
+  }
+
+  /* ---- steps ---- */
+  .ra-steps{
+    display:flex;
+    gap:0;
+    margin-bottom:36px;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+  }
+  .ra-step{
+    flex:1;
+    padding:12px 4px 12px 0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    border-left:1px solid var(--line);
+    padding-left:14px;
+    transition:color .2s ease;
+  }
+  .ra-step:first-child{border-left:none;padding-left:0;}
+  .ra-step.active{color:var(--ink);}
+  .ra-step b{color:var(--mark);font-weight:600;}
+  .ra-step.active b{color:var(--mark);}
+
+  /* ---- workspace grid ---- */
+  .ra-workspace{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+    gap:28px;
+    align-items:start;
+  }
+  @media (max-width:860px){
+    .ra-workspace{grid-template-columns:1fr;}
+  }
+
+  .ra-panel{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:26px;
+  }
+  .ra-panel-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+
+  /* ---- tabs ---- */
+  .ra-tabs{display:flex;gap:6px;margin-bottom:16px;}
+  .ra-tab{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:.02em;
+    padding:7px 14px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    color:var(--muted);
+    cursor:pointer;
+    border-radius:2px;
+  }
+  .ra-tab.active{
+    background:var(--ink);
+    color:var(--paper);
+    border-color:var(--ink);
+  }
+
+  .ra-dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:2px;
+    padding:32px 16px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13.5px;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+    margin-bottom:6px;
+  }
+  .ra-dropzone:hover, .ra-dropzone.drag{
+    border-color:var(--mark);
+    background:var(--mark-dim);
+  }
+  .ra-dropzone strong{color:var(--ink);display:block;margin-bottom:4px;font-size:14px;}
+  .ra-filename{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--good);
+    margin-top:10px;
+  }
+
+  textarea{
+    width:100%;
+    resize:vertical;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:12px 14px;
+    font-size:13.5px;
+    line-height:1.55;
+    color:var(--ink);
+    background:var(--paper);
+    outline:none;
+  }
+  textarea:focus{border-color:var(--mark);}
+  #ra-resume-text{min-height:220px;}
+  #ra-jd-text{min-height:110px;}
+
+  .ra-field-label{
+    font-size:13px;
+    color:var(--ink);
+    margin:20px 0 8px;
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+  }
+  .ra-field-label span{
+    font-size:11.5px;
+    color:var(--muted);
+    font-weight:400;
+  }
+
+  .ra-btn{
+    margin-top:22px;
+    width:100%;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    border-radius:2px;
+    padding:13px 16px;
+    font-size:13.5px;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    transition:opacity .15s ease;
+  }
+  .ra-btn:disabled{opacity:.45;cursor:not-allowed;}
+  .ra-btn:not(:disabled):hover{opacity:.88;}
+
+  .ra-error{
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--warn);
+    background:var(--warn-dim);
+    border:1px solid var(--warn);
+    padding:10px 12px;
+    border-radius:2px;
+  }
+
+  /* ---- output panel states ---- */
+  .ra-empty{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:70px 20px;
+    color:var(--muted);
+    min-height:360px;
+  }
+  .ra-empty svg{margin-bottom:18px;opacity:.55;}
+  .ra-empty b{color:var(--ink);display:block;font-size:14.5px;margin-bottom:6px;}
+  .ra-empty span{font-size:13px;max-width:32ch;line-height:1.5;}
+
+  .ra-loading{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:80px 20px;
+    min-height:360px;
+  }
+  .ra-loading .ra-mark{
+    width:52px;height:52px;
+    border-radius:50%;
+    border:2px solid var(--line);
+    border-top-color:var(--mark);
+    animation:ra-spin 0.9s linear infinite;
+    margin-bottom:18px;
+  }
+  @keyframes ra-spin{to{transform:rotate(360deg);}}
+  .ra-loading span{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:.04em;
+  }
+
+  /* ---- results ---- */
+  .ra-score-row{
+    display:flex;
+    align-items:center;
+    gap:22px;
+    padding-bottom:24px;
+    margin-bottom:24px;
+    border-bottom:1px solid var(--line);
+  }
+  .ra-dial{position:relative;width:88px;height:88px;flex:none;}
+  .ra-dial svg{transform:rotate(-90deg);}
+  .ra-dial-num{
+    position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:22px;
+    font-weight:600;
+  }
+  .ra-score-copy b{
+    display:block;
+    font-family:'Fraunces', Georgia, serif;
+    font-size:19px;
+    font-weight:600;
+    margin-bottom:4px;
+  }
+  .ra-score-copy span{
+    font-size:13px;
+    color:var(--muted);
+    line-height:1.5;
+  }
+
+  .ra-section{margin-bottom:26px;}
+  .ra-section:last-child{margin-bottom:0;}
+  .ra-section-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    margin-bottom:12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .ra-dot{width:6px;height:6px;border-radius:50%;flex:none;}
+  .ra-dot.good{background:var(--good);}
+  .ra-dot.warn{background:var(--warn);}
+  .ra-dot.mark{background:var(--mark);}
+
+  .ra-note{
+    display:flex;
+    gap:12px;
+    padding:10px 0;
+    border-top:1px solid var(--line);
+    font-size:13.5px;
+    line-height:1.55;
+  }
+  .ra-note:first-of-type{border-top:none;}
+  .ra-note .ra-tag{
+    flex:none;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:.05em;
+    padding:2px 6px;
+    border-radius:2px;
+    height:fit-content;
+    margin-top:2px;
+  }
+  .ra-tag.good{background:var(--good-dim);color:var(--good);}
+  .ra-tag.warn{background:var(--warn-dim);color:var(--warn);}
+
+  .ra-chips{display:flex;flex-wrap:wrap;gap:7px;}
+  .ra-chip{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    padding:4px 9px;
+    border-radius:2px;
+    border:1px solid transparent;
+  }
+  .ra-chip.matched{background:var(--good-dim);color:var(--good);border-color:var(--good);}
+  .ra-chip.missing{background:var(--warn-dim);color:var(--warn);border-color:var(--warn);text-decoration:line-through;text-decoration-thickness:1px;}
+</style>
+
+<div id="resume-analyzer-root">
+  <div class="ra-shell">
+
+    <div class="ra-eyebrow">Resume / Analysis</div>
+    <h1 class="ra-title">Get your resume read the way a hiring editor reads a draft.</h1>
+    <p class="ra-sub">Paste or upload a resume, drop in a job description if you have one, and get margin-note feedback on strengths, gaps, ATS formatting, and keyword match — scored, not just praised.</p>
+
+    <div class="ra-steps">
+      <div class="ra-step active" id="ra-step-1"><b>01</b> Add resume</div>
+      <div class="ra-step" id="ra-step-2"><b>02</b> Add job target</div>
+      <div class="ra-step" id="ra-step-3"><b>03</b> Analyze</div>
+    </div>
+
+    <div class="ra-workspace">
+
+      <!-- INPUT PANEL -->
+      <div class="ra-panel">
+        <div class="ra-panel-label">Resume input</div>
+
+        <div class="ra-tabs">
+          <div class="ra-tab active" id="ra-tab-paste">Paste text</div>
+          <div class="ra-tab" id="ra-tab-upload">Upload PDF</div>
+        </div>
+
+        <div id="ra-paste-view">
+          <textarea id="ra-resume-text" placeholder="Paste your resume text here..."></textarea>
+        </div>
+
+        <div id="ra-upload-view" style="display:none;">
+          <div class="ra-dropzone" id="ra-dropzone">
+            <strong>Drop a PDF here, or click to browse</strong>
+            <span>We'll extract the text locally before analyzing.</span>
+          </div>
+          <input type="file" id="ra-file-input" accept="application/pdf" style="display:none;">
+          <div id="ra-filename" class="ra-filename" style="display:none;"></div>
+        </div>
+
+        <div class="ra-field-label">Job description <span>— optional, sharpens the match analysis</span></div>
+        <textarea id="ra-jd-text" placeholder="Paste the job description you're targeting..."></textarea>
+
+        <button class="ra-btn" id="ra-analyze-btn">
+          <span id="ra-btn-label">Analyze resume</span>
+        </button>
+        <div id="ra-error" class="ra-error" style="display:none;"></div>
+      </div>
+
+      <!-- OUTPUT PANEL -->
+      <div class="ra-panel" id="ra-output-panel">
+        <div class="ra-panel-label">Analysis</div>
+        <div id="ra-output-body">
+          <div class="ra-empty">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <rect x="8" y="4" width="24" height="32" rx="1" stroke="#6B6F76" stroke-width="1.5"/>
+              <line x1="13" y1="13" x2="27" y2="13" stroke="#6B6F76" stroke-width="1.5"/>
+              <line x1="13" y1="19" x2="27" y2="19" stroke="#2D5BFF" stroke-width="1.5"/>
+              <line x1="13" y1="25" x2="22" y2="25" stroke="#6B6F76" stroke-width="1.5"/>
+            </svg>
+            <b>Nothing to review yet</b>
+            <span>Add a resume on the left and press Analyze — feedback will appear here as margin notes.</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const root = document.getElementById('resume-analyzer-root');
+  const $ = (id) => root.querySelector('#' + id);
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  let mode = 'paste'; // 'paste' | 'upload'
+  let extractedPdfText = '';
+  let pdfFileName = '';
+
+  const tabPaste = $('ra-tab-paste');
+  const tabUpload = $('ra-tab-upload');
+  const pasteView = $('ra-paste-view');
+  const uploadView = $('ra-upload-view');
+  const dropzone = $('ra-dropzone');
+  const fileInput = $('ra-file-input');
+  const filenameEl = $('ra-filename');
+  const resumeTextEl = $('ra-resume-text');
+  const jdTextEl = $('ra-jd-text');
+  const analyzeBtn = $('ra-analyze-btn');
+  const btnLabel = $('ra-btn-label');
+  const errorEl = $('ra-error');
+  const outputBody = $('ra-output-body');
+  const step1 = $('ra-step-1');
+  const step2 = $('ra-step-2');
+  const step3 = $('ra-step-3');
+
+  tabPaste.addEventListener('click', () => switchMode('paste'));
+  tabUpload.addEventListener('click', () => switchMode('upload'));
+
+  function switchMode(m){
+    mode = m;
+    tabPaste.classList.toggle('active', m === 'paste');
+    tabUpload.classList.toggle('active', m === 'upload');
+    pasteView.style.display = m === 'paste' ? 'block' : 'none';
+    uploadView.style.display = m === 'upload' ? 'block' : 'none';
+    hideError();
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handlePdf(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) handlePdf(e.target.files[0]);
+  });
+
+  async function handlePdf(file){
+    if (file.type !== 'application/pdf'){
+      showError('Please upload a PDF file.');
+      return;
+    }
+    hideError();
+    pdfFileName = file.name;
+    filenameEl.style.display = 'block';
+    filenameEl.textContent = 'Extracting text from ' + file.name + '...';
+    try{
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let text = '';
+      for (let i = 1; i <= pdf.numPages; i++){
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        text += content.items.map(it => it.str).join(' ') + '\n';
+      }
+      extractedPdfText = text.trim();
+      filenameEl.textContent = '✓ ' + file.name + ' — ' + extractedPdfText.length + ' characters extracted';
+      updateSteps();
+    }catch(err){
+      showError('Could not read that PDF. Try pasting the text instead.');
+      filenameEl.style.display = 'none';
+      extractedPdfText = '';
+    }
+  }
+
+  resumeTextEl.addEventListener('input', updateSteps);
+  jdTextEl.addEventListener('input', updateSteps);
+
+  function getResumeText(){
+    return mode === 'paste' ? resumeTextEl.value.trim() : extractedPdfText.trim();
+  }
+
+  function updateSteps(){
+    const hasResume = getResumeText().length > 30;
+    step1.classList.toggle('active', hasResume);
+    step2.classList.toggle('active', jdTextEl.value.trim().length > 20);
+  }
+
+  function showError(msg){
+    errorEl.textContent = msg;
+    errorEl.style.display = 'block';
+  }
+  function hideError(){ errorEl.style.display = 'none'; }
+
+  analyzeBtn.addEventListener('click', runAnalysis);
+
+  async function runAnalysis(){
+    hideError();
+    const resumeText = getResumeText();
+    if (resumeText.length < 30){
+      showError(mode === 'paste' ? 'Paste your resume text first.' : 'Upload a PDF first.');
+      return;
+    }
+    const jdText = jdTextEl.value.trim();
+
+    analyzeBtn.disabled = true;
+    btnLabel.textContent = 'Analyzing...';
+    step3.classList.add('active');
+    outputBody.innerHTML = `
+      <div class="ra-loading">
+        <div class="ra-mark"></div>
+        <span>READING RESUME LINE BY LINE...</span>
+      </div>`;
+
+    const systemPrompt = `You are a precise, honest resume reviewer with hiring-manager and ATS-screening experience. Analyze the resume text given by the user (and job description, if provided) and respond with ONLY a raw JSON object, no markdown fences, no prose before or after. Use this exact schema:
+{
+  "overall_score": <integer 0-100>,
+  "summary": "<1-2 sentence honest overall assessment>",
+  "strengths": ["<short specific strength>", ...up to 4],
+  "gaps": ["<short specific weakness or gap, phrased constructively>", ...up to 4],
+  "ats_issues": ["<specific formatting/structure issue that could hurt ATS parsing, or 'No major ATS issues found' if genuinely clean>", ...up to 4],
+  "jd_match": {
+    "has_jd": <true/false, true only if a job description was actually provided>,
+    "match_score": <integer 0-100, only meaningful if has_jd is true, else 0>,
+    "matched_keywords": ["<keyword/skill present in both resume and JD>", ...up to 8],
+    "missing_keywords": ["<important keyword/skill in JD but missing from resume>", ...up to 8]
+  }
+}
+Be specific and reference actual content from the resume, not generic advice. Keep every string concise (under 20 words). Respond with nothing but the JSON object.`;
+
+    const userContent = jdText
+      ? `RESUME:\n${resumeText}\n\nJOB DESCRIPTION:\n${jdText}`
+      : `RESUME:\n${resumeText}\n\n(No job description was provided — skip meaningful JD matching, set has_jd to false.)`;
+
+    try{
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userContent }]
+        })
+      });
+      const data = await response.json();
+      const raw = (data.content || []).map(b => b.text || '').join('').trim();
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      renderResults(parsed);
+    }catch(err){
+      outputBody.innerHTML = '';
+      showError('Something went wrong analyzing the resume. Please try again.');
+      renderEmpty();
+    }finally{
+      analyzeBtn.disabled = false;
+      btnLabel.textContent = 'Analyze resume';
+    }
+  }
+
+  function renderEmpty(){
+    outputBody.innerHTML = `
+      <div class="ra-empty">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <rect x="8" y="4" width="24" height="32" rx="1" stroke="#6B6F76" stroke-width="1.5"/>
+          <line x1="13" y1="13" x2="27" y2="13" stroke="#6B6F76" stroke-width="1.5"/>
+          <line x1="13" y1="19" x2="27" y2="19" stroke="#2D5BFF" stroke-width="1.5"/>
+          <line x1="13" y1="25" x2="22" y2="25" stroke="#6B6F76" stroke-width="1.5"/>
+        </svg>
+        <b>Nothing to review yet</b>
+        <span>Add a resume on the left and press Analyze — feedback will appear here as margin notes.</span>
+      </div>`;
+  }
+
+  function scoreColor(score){
+    if (score >= 75) return '#1E7F4C';
+    if (score >= 50) return '#2D5BFF';
+    return '#B23B1D';
+  }
+
+  function dialSvg(score){
+    const r = 38, c = 2 * Math.PI * r;
+    const offset = c - (score / 100) * c;
+    const color = scoreColor(score);
+    return `<svg width="88" height="88" viewBox="0 0 88 88">
+      <circle cx="44" cy="44" r="${r}" fill="none" stroke="#DEDDD6" stroke-width="6"/>
+      <circle cx="44" cy="44" r="${r}" fill="none" stroke="${color}" stroke-width="6"
+        stroke-dasharray="${c}" stroke-dashoffset="${offset}" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderResults(d){
+    const score = Math.max(0, Math.min(100, d.overall_score ?? 0));
+    let html = `
+      <div class="ra-score-row">
+        <div class="ra-dial">
+          ${dialSvg(score)}
+          <div class="ra-dial-num" style="color:${scoreColor(score)}">${score}</div>
+        </div>
+        <div class="ra-score-copy">
+          <b>Overall score</b>
+          <span>${escapeHtml(d.summary || '')}</span>
+        </div>
+      </div>`;
+
+    html += section('Strengths', 'good', d.strengths, 'good');
+    html += section('Gaps to address', 'warn', d.gaps, 'warn');
+    html += section('ATS formatting', 'mark', d.ats_issues, 'warn');
+
+    if (d.jd_match && d.jd_match.has_jd){
+      html += `
+        <div class="ra-section">
+          <div class="ra-section-title"><span class="ra-dot mark"></span>Job match — ${d.jd_match.match_score ?? 0}/100</div>
+          <div class="ra-chips">
+            ${(d.jd_match.matched_keywords||[]).map(k => `<span class="ra-chip matched">${escapeHtml(k)}</span>`).join('')}
+            ${(d.jd_match.missing_keywords||[]).map(k => `<span class="ra-chip missing">${escapeHtml(k)}</span>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    outputBody.innerHTML = html;
+  }
+
+  function section(title, dotClass, items, tagClass){
+    if (!items || !items.length) return '';
+    return `
+      <div class="ra-section">
+        <div class="ra-section-title"><span class="ra-dot ${dotClass}"></span>${title}</div>
+        ${items.map(i => `
+          <div class="ra-note">
+            <span class="ra-tag ${tagClass}">${tagClass === 'good' ? '+' : '!'}</span>
+            <span>${escapeHtml(i)}</span>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+})();
+</script>
